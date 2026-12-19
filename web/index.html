@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Move your TrainHeroic workouts to Hevy</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Move your TrainHeroic workouts to Hevy</h1>
+    <ol class="steps" id="steps">
+      <li data-step="1"><span>1</span> Sign in</li>
+      <li data-step="2"><span>2</span> Find</li>
+      <li data-step="3"><span>3</span> Match</li>
+      <li data-step="4"><span>4</span> Review</li>
+      <li data-step="5"><span>5</span> Download</li>
+    </ol>
+  </header>
+
+  <div id="flash" class="flash" role="alert" hidden></div>
+
+  <!-- Step 1 -->
+  <section id="step1" hidden>
+    <h2>Sign in to TrainHeroic</h2>
+    <p class="help">This page reads your logged workouts from TrainHeroic and turns them into a file that the Hevy app can
+      import. The free version of Hevy works, and you don't need to sign in to Hevy here.</p>
+    <form id="login-form" novalidate>
+      <label>TrainHeroic email <input type="email" name="email" autocomplete="username" inputmode="email" required></label>
+      <label>TrainHeroic password <input type="password" name="password" autocomplete="current-password" required></label>
+      <details class="aside">
+        <summary>I sign in to TrainHeroic with Google or Apple</summary>
+        <p>Then you don't have a TrainHeroic password yet. On <a href="https://trainheroic.com" target="_blank" rel="noopener">trainheroic.com</a>, choose
+          <b>Forgot password</b> and set a password for the same email. Then come back here.</p>
+      </details>
+      <p class="note">🔒 Your password is only used to read your workouts. It's kept in memory while you use this page and is
+        never saved. It's forgotten when you sign out, or after two hours without activity.</p>
+      <button class="primary" type="submit" id="login-btn">Sign in</button>
+    </form>
+  </section>
+
+  <!-- Step 2 -->
+  <section id="step2" hidden>
+    <p class="who">Signed in to TrainHeroic as <b id="th-name"></b>. <button class="link" id="logout" type="button">Sign out</button></p>
+    <h2>Which workouts?</h2>
+    <fieldset class="choices">
+      <label class="radio"><input type="radio" name="range" value="all" checked> Everything I've ever logged in TrainHeroic</label>
+      <label class="radio"><input type="radio" name="range" value="between"> Only workouts between certain dates</label>
+      <div class="dates" id="dates" hidden>
+        <label>From <input type="date" id="since-date"></label>
+        <label>To <input type="date" id="until-date"></label>
+        <p class="help">Useful if you've already logged some workouts in Hevy and don't want doubles. For example, stop the day before
+          you started using Hevy.</p>
+      </div>
+    </fieldset>
+    <p class="help">Only workouts you actually logged are included. Planned workouts you never did are left out.</p>
+    <button class="primary" id="scan-btn" type="button">Find my workouts</button>
+    <div class="progress" id="scan-progress" hidden><div class="bar"><i></i></div><p class="msg"></p></div>
+  </section>
+
+  <!-- Step 3 -->
+  <section id="step3" hidden>
+    <h2>Match your exercises</h2>
+    <p id="scan-summary" class="lead"></p>
+    <p class="help">Hevy has its own list of exercises, so each exercise from TrainHeroic needs a match there. We matched the
+      obvious ones already. Look over the rest, and tap <b>Change</b> on any that are wrong.</p>
+
+    <div id="review-block">
+      <h3 id="review-heading"></h3>
+      <ul class="ex-list" id="review-list"></ul>
+    </div>
+    <details id="auto-block" class="auto-block">
+      <summary id="auto-heading"></summary>
+      <ul class="ex-list" id="auto-list"></ul>
+    </details>
+
+    <div class="legend">
+      <p><span class="tag match">Hevy exercise</span> your sets go under this Hevy exercise.</p>
+      <p><span class="tag skip">Left out</span> this exercise won't be in the file. Use this for warm-ups or anything Hevy
+        has no match for.</p>
+    </div>
+    <div class="actions">
+      <button class="secondary" type="button" data-goto="2">Back</button>
+      <button class="primary" id="save-mapping" type="button">Looks good, continue</button>
+    </div>
+  </section>
+
+  <!-- Step 4 -->
+  <section id="step4" hidden>
+    <h2>Name and date your workouts</h2>
+    <p class="help">TrainHeroic saves the day a workout was <i>scheduled</i>, which isn't always the day you did it. Fix any dates
+      here, and choose the names you want to see in Hevy.</p>
+
+    <h3>Rename by pattern</h3>
+    <p class="help">Each name below is shared by several workouts. Change it once to rename all of them.</p>
+    <ul class="name-groups" id="name-groups"></ul>
+
+    <h3>Each workout</h3>
+    <p class="help">Change the date or the name of a single workout. Newest first, grouped by the month TrainHeroic scheduled them.</p>
+    <div id="workout-months"></div>
+
+    <div class="actions">
+      <button class="secondary" type="button" data-goto="3">Back</button>
+      <button class="primary" id="save-edits" type="button">Save and continue</button>
+    </div>
+  </section>
+
+  <!-- Step 5 -->
+  <section id="step5" hidden>
+    <h2>Check, then download</h2>
+    <div class="progress" id="build-progress" hidden><div class="bar"><i></i></div><p class="msg"></p></div>
+
+    <div id="preview" hidden>
+      <p id="preview-summary" class="lead"></p>
+      <div id="left-out-note" class="note warn" hidden></div>
+
+      <div id="sample-wrap">
+        <div class="card" id="sample"></div>
+
+        <fieldset class="choices unit-check">
+          <legend><span class="legend-text">Look at the weights above. Are they in pounds or kilograms?</span></legend>
+          <label class="radio"><input type="radio" name="unit" value="lb"> Pounds (lb)</label>
+          <label class="radio"><input type="radio" name="unit" value="kg"> Kilograms (kg)</label>
+          <p class="help" id="unit-hint"></p>
+        </fieldset>
+
+        <details class="aside">
+          <summary>More options</summary>
+          <label>TrainHeroic doesn't save the time of day, so each workout is placed at
+            <input type="time" id="opt-time" value="12:00"></label>
+        </details>
+      </div>
+
+      <div class="download-box">
+        <a class="button primary" id="download" href="/api/export.csv" download>Download my file</a>
+        <p class="help" id="download-meta"></p>
+      </div>
+
+      <div class="import-steps" id="import-steps">
+        <h3>Then import it into Hevy</h3>
+        <ol class="howto big">
+          <li><b>Get the file onto your phone.</b> If you're on your phone now, it's already in your downloads (iPhone: the
+            <b>Files</b> app, <b>Downloads</b> folder). On a computer, email it to yourself and open the email on your phone.</li>
+          <li>Open the <b>Hevy</b> app and go to <b>Profile</b>, then <b>Settings</b> (the gear icon).</li>
+          <li>Tap <b>Export &amp; Import Data</b>, then <b>Import Data</b>, then <b>Import Strong CSV</b>.</li>
+          <li>Pick the file you downloaded. Hevy adds your workouts. Give it a minute if your history is long.</li>
+        </ol>
+        <p class="note warn">Hevy may only let you import once, so check the workout above before you import.
+          If you come back later for newer workouts, ask {{CONTACT}} before you import a second file.</p>
+      </div>
+
+      <div class="actions">
+        <button class="secondary" type="button" data-goto="4">Back to workouts</button>
+        <button class="secondary" type="button" id="logout2">Sign out</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Reads your workouts from TrainHeroic and makes a file. It never changes anything in TrainHeroic and never touches your
+      Hevy account. You import the file yourself.</p>
+  </footer>
+</main>
+</body>
+</html>

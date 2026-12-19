@@ -83,8 +83,10 @@ export class TrainHeroicClient {
   }
 
   /** Raw program-workout rows for an inclusive date range, fetched in windows (long spans 504). */
-  async workoutsInRange(startDate, endDate, windowDays = 60) {
+  async workoutsInRange(startDate, endDate, windowDays = 60, { onWindow } = {}) {
     const byId = new Map();
+    const totalWindows = Math.max(1, Math.ceil((Date.parse(endDate) - Date.parse(startDate)) / 86400000 / windowDays + 1e-9));
+    let done = 0;
     let cursor = startDate;
     while (cursor <= endDate) {
       const winEnd = minDate(isoDate(addDays(cursor, windowDays - 1)), endDate);
@@ -93,6 +95,8 @@ export class TrainHeroicClient {
         const key = row?.id ?? `${row?.date}:${row?.workout_title}`;
         if (!byId.has(key)) byId.set(key, row);
       }
+      done += 1;
+      onWindow?.({ done, total: Math.max(done, totalWindows), through: winEnd });
       cursor = isoDate(addDays(winEnd, 1));
     }
     return [...byId.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -182,9 +186,13 @@ export function parseWorkout(raw) {
     }
   }
 
+  const { minutes: durationMin, source: durationSource } = sessionDuration(saved, raw);
   return {
     id: toInt(raw?.id),
     date: str(raw?.date)?.slice(0, 10) ?? null,
+    durationMin,
+    durationSource, // which field the duration came from (for diagnostics), or null
+    timeKeys: timeKeyNames(saved, raw),
     title: str(raw?.workout_title) ?? str(prescription.title) ?? 'TrainHeroic workout',
     program: str(raw?.program_title) ?? str(raw?.team_title),
     notes: str(saved.notes),
@@ -196,4 +204,35 @@ export function parseWorkout(raw) {
 
 function arr(v) {
   return Array.isArray(v) ? v.filter(isRecord) : [];
+}
+
+// Session length. The athlete range response's duration field isn't documented by trainheroic-unofficial; the coach
+// calendar calls it `session_duration` (minutes). Check that first, then other plausible names and start/end stamps.
+const DURATION_MINUTE_KEYS = ['session_duration', 'duration_minutes', 'durationMinutes', 'sessionDuration', 'workout_duration', 'duration'];
+const DURATION_SECOND_KEYS = ['duration_seconds', 'durationSeconds', 'elapsed_seconds', 'elapsed_time', 'time_spent', 'total_time'];
+const START_KEYS = ['started_at', 'start_time', 'startTime', 'date_started'];
+const END_KEYS = ['completed_at', 'end_time', 'endTime', 'date_completed', 'finished_at'];
+
+function sessionDuration(saved, raw) {
+  for (const [obj, where] of [[saved, 'saved_workout'], [raw, 'item']]) {
+    for (const k of DURATION_MINUTE_KEYS) {
+      const n = Number(obj?.[k]);
+      // A bare "duration" over 6 hours is almost certainly seconds.
+      if (Number.isFinite(n) && n > 0) return { minutes: Math.round(n > 360 ? n / 60 : n), source: `${where}.${k}` };
+    }
+    for (const k of DURATION_SECOND_KEYS) {
+      const n = Number(obj?.[k]);
+      if (Number.isFinite(n) && n > 0) return { minutes: Math.max(1, Math.round(n / 60)), source: `${where}.${k}` };
+    }
+    const start = START_KEYS.map((k) => Date.parse(obj?.[k] ?? '')).find(Number.isFinite);
+    const end = END_KEYS.map((k) => Date.parse(obj?.[k] ?? '')).find(Number.isFinite);
+    if (start && end && end > start && end - start < 8 * 3600e3) return { minutes: Math.max(1, Math.round((end - start) / 60000)), source: `${where}.start/end` };
+  }
+  return { minutes: null, source: null };
+}
+
+/** Names (never values) of time-looking fields, so the right duration field can be found from logs. */
+function timeKeyNames(saved, raw) {
+  const pick = (obj, where) => Object.keys(isRecord(obj) ? obj : {}).filter((k) => /dur|time|elapsed|start|end|complet|finish/i.test(k)).map((k) => `${where}.${k}`);
+  return [...pick(saved, 'saved_workout'), ...pick(raw, 'item')];
 }

@@ -4,7 +4,11 @@ import { resolve } from 'node:path';
 import { loadDotEnv, loadConfig, requireCreds } from './config.js';
 import { TrainHeroicClient } from './trainheroic.js';
 import { HevyClient } from './hevy.js';
-import { runSync, buildMapping } from './sync.js';
+import { runSync, buildMapping, loggedWorkouts, resolveTitles } from './sync.js';
+import { today } from './time.js';
+import { loadCatalog, toStrongRows, serializeStrongCsv, catalogResolver } from './strong.js';
+import { mappingFile } from './store.js';
+import { writeFileSync } from 'node:fs';
 
 const HELP = `th-hevy-sync: copy logged TrainHeroic sessions into Hevy
 
@@ -14,7 +18,9 @@ commands:
   check                 verify both logins and print the detected weight unit
   map                   match TrainHeroic exercise names to Hevy exercises and write
                         data/mapping.json for review
-  sync                  create/update Hevy workouts
+  sync                  create/update Hevy workouts (needs Hevy Pro for the API key)
+  csv                   write a Strong-format CSV for Hevy's free "Import Strong CSV" (no Hevy key needed);
+                        exercises are matched to Hevy built-ins via data/mapping.json, unmatched ones left out
 
 options:
   --since YYYY-MM-DD    start of the TrainHeroic date window
@@ -22,6 +28,7 @@ options:
   --dry-run             show what sync would do, write nothing
   --create-missing      create Hevy custom exercises for unmatched names
   --allow-partial       sync sessions even if some exercises are unmapped (they are left out)
+  --out FILE            csv: output file (default: stdout)
   --env FILE            path to a .env file (default: ./.env)
 `;
 
@@ -37,6 +44,7 @@ async function main() {
       'create-missing': { type: 'boolean', default: false },
       'allow-partial': { type: 'boolean', default: false },
       env: { type: 'string' },
+      out: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -49,8 +57,28 @@ async function main() {
 
   loadDotEnv(resolve(values.env || '.env'));
   const cfg = loadConfig();
-  requireCreds(cfg);
+  requireCreds(cfg, { hevy: cmd !== 'csv' });
   const th = new TrainHeroicClient({ email: cfg.thEmail, password: cfg.thPassword });
+
+  if (cmd === 'csv') {
+    const catalog = loadCatalog();
+    // Full history by default: Hevy may allow only one import, so the file should hold everything.
+    const workouts = await loggedWorkouts(th, values.since || '2014-01-01', values.until || today(cfg.tz));
+    const mf = mappingFile(cfg.dataDir);
+    const mapping = mf.load();
+    const { pending } = resolveTitles(workouts, mapping, catalog, cfg);
+    mf.save(mapping);
+    const metric = cfg.weightUnit === 'auto' ? await th.usesMetric().catch(() => null) : null;
+    const weightUnit = cfg.weightUnit === 'auto' ? (metric ? 'kg' : 'lb') : cfg.weightUnit;
+    const { rows, stats } = toStrongRows(workouts, catalogResolver(mapping, catalog), { weightUnit, startTime: cfg.startTime, durationMinutes: cfg.durationMinutes });
+    const csv = serializeStrongCsv(rows);
+    if (values.out) writeFileSync(values.out, csv);
+    else process.stdout.write(csv);
+    console.error(`${stats.workouts} workouts, ${stats.sets} sets (weights read as ${weightUnit})${values.out ? ` -> ${values.out}` : ''}`);
+    if (pending.length) console.error(`left out until matched in ${mf.path}: ${pending.join(', ')}`);
+    return;
+  }
+
   const hevy = new HevyClient({ apiKey: cfg.hevyApiKey });
 
   if (cmd === 'check') {

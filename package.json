@@ -7,6 +7,7 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "test": "node --test test/*.test.js",
+    "web": "node src/web.js",
     "sync": "node src/cli.js sync"
   },
   "license": "MIT"

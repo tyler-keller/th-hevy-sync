@@ -8,7 +8,7 @@ const TO_METERS = { m: 1, yd: 0.9144, mi: 1609.344, ft: 0.3048, in: 0.0254 };
 const HEVY_RPE = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
 // Which set fields each Hevy exercise type accepts.
-const FIELDS_BY_TYPE = {
+export const FIELDS_BY_TYPE = {
   weight_reps: ['weight_kg', 'reps', 'rpe'],
   reps_only: ['reps', 'rpe'],
   bodyweight_reps: ['weight_kg', 'reps', 'rpe'], // weight = added load
@@ -71,7 +71,7 @@ export function convertSet(set, units, weightUnit) {
   return { fields: out, dropped };
 }
 
-function filterForType(fields, hevyType) {
+export function filterForType(fields, hevyType) {
   const allowed = FIELDS_BY_TYPE[hevyType];
   const set = { type: 'normal' };
   for (const [k, v] of Object.entries(fields)) {
@@ -82,7 +82,7 @@ function filterForType(fields, hevyType) {
   return set;
 }
 
-const hasData = (s) => Object.keys(s).some((k) => k !== 'type' && k !== 'rpe');
+export const hasData = (s) => Object.keys(s).some((k) => k !== 'type' && k !== 'rpe');
 
 /** Hevy exercise_type for a new custom template, from the TrainHeroic units of an exercise. */
 export function exerciseTypeForUnits(units) {

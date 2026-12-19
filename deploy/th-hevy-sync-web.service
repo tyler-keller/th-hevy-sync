@@ -1,0 +1,17 @@
+# systemd *user* unit for the web page (no sudo needed; the user has lingering enabled).
+#   cp deploy/th-hevy-sync-web.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now th-hevy-sync-web
+[Unit]
+Description=th-hevy-sync web page
+After=network-online.target
+
+[Service]
+WorkingDirectory=/var/www/th-hevy-sync
+EnvironmentFile=/var/www/th-hevy-sync/.env
+ExecStart=%h/.local/node24/bin/node /var/www/th-hevy-sync/src/web.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

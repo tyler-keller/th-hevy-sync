@@ -27,3 +27,5 @@ export class JsonFile {
 
 export const stateFile = (dir) => new JsonFile(dir, 'state.json', { workouts: {}, lastSyncedDate: null, rebuilt: false });
 export const mappingFile = (dir) => new JsonFile(dir, 'mapping.json', {});
+// Web page: per-workout date/name overrides, and renames applied to every workout with a given TrainHeroic title.
+export const editsFile = (dir) => new JsonFile(dir, 'edits.json', { names: {}, workouts: {} });

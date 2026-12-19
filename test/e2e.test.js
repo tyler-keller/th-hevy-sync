@@ -7,65 +7,7 @@ import { TrainHeroicClient } from '../src/trainheroic.js';
 import { HevyClient } from '../src/hevy.js';
 import { runSync } from '../src/sync.js';
 import { loadConfig } from '../src/config.js';
-import { rawSession, rawUnlogged, HEVY_TEMPLATES } from './fixtures.js';
-
-function json(status, body) {
-  return { ok: status >= 200 && status < 300, status, headers: new Map(), text: async () => JSON.stringify(body) };
-}
-
-function fakeWorld({ sessions }) {
-  const hevy = { templates: structuredClone(HEVY_TEMPLATES), workouts: [], calls: [] };
-  let sessionRequests = 0;
-  const fetchImpl = async (url, init = {}) => {
-    const u = new URL(url);
-    const method = init.method ?? 'GET';
-    if (u.host === 'apis.trainheroic.com' && u.pathname === '/auth') {
-      const form = new URLSearchParams(init.body);
-      if (form.get('password') !== 'pw') return json(401, {});
-      return json(200, { id: 42, session_id: 'S'.repeat(48), scope: 'athlete', role: 'athlete' });
-    }
-    if (u.host === 'api.trainheroic.com') {
-      assert.equal(init.headers['session-token'], 'S'.repeat(48));
-      if (u.pathname === '/user/simple') return json(200, { id: 42 });
-      if (u.pathname === '/v5/users/42') return json(200, { id: 42, use_metric: 0 });
-      if (u.pathname === '/3.0/athlete/programworkout/range') {
-        sessionRequests += 1;
-        const s = u.searchParams.get('startDate');
-        const e = u.searchParams.get('endDate');
-        return json(200, sessions().filter((r) => r.date >= s && r.date <= e));
-      }
-    }
-    if (u.host === 'api.hevyapp.com') {
-      assert.equal(init.headers['api-key'], 'hevy-key');
-      hevy.calls.push(`${method} ${u.pathname}`);
-      const body = init.body ? JSON.parse(init.body) : null;
-      if (u.pathname === '/v1/exercise_templates' && method === 'GET') {
-        return json(200, { page: 1, page_count: 1, exercise_templates: hevy.templates });
-      }
-      if (u.pathname === '/v1/exercise_templates' && method === 'POST') {
-        const id = `CUSTOM${hevy.templates.length}`;
-        hevy.templates.push({ id, title: body.exercise.title, type: body.exercise.exercise_type, is_custom: true });
-        return json(200, { id: 123 });
-      }
-      if (u.pathname === '/v1/workouts' && method === 'GET') {
-        return json(200, { page: 1, page_count: 1, workouts: hevy.workouts });
-      }
-      if (u.pathname === '/v1/workouts' && method === 'POST') {
-        const w = { id: `w${hevy.workouts.length + 1}`, ...body.workout };
-        hevy.workouts.push(w);
-        return json(201, { workout: [w] });
-      }
-      const m = u.pathname.match(/^\/v1\/workouts\/(.+)$/);
-      if (m && method === 'PUT') {
-        const i = hevy.workouts.findIndex((w) => w.id === m[1]);
-        hevy.workouts[i] = { id: m[1], ...body.workout };
-        return json(200, { workout: [hevy.workouts[i]] });
-      }
-    }
-    return json(404, { error: `unhandled ${method} ${url}` });
-  };
-  return { fetchImpl, hevy, rangeCalls: () => sessionRequests };
-}
+import { rawSession, rawUnlogged, fakeWorld } from './fixtures.js';
 
 function setup(sessions) {
   const dir = mkdtempSync(join(tmpdir(), 'thsync-'));
