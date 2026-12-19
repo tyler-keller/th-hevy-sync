@@ -1,0 +1,10 @@
+[Unit]
+Description=Run th-hevy-sync every 2 hours
+
+[Timer]
+OnCalendar=*-*-* 00/2:17:00
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

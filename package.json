@@ -1,0 +1,13 @@
+{
+  "name": "th-hevy-sync",
+  "version": "0.1.0",
+  "description": "One-way sync of logged TrainHeroic workouts into Hevy.",
+  "type": "module",
+  "bin": { "th-hevy-sync": "./src/cli.js" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "sync": "node src/cli.js sync"
+  },
+  "license": "MIT"
+}

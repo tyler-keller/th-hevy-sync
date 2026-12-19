@@ -1,0 +1,16 @@
+[Unit]
+Description=Sync TrainHeroic workouts to Hevy
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=thsync
+WorkingDirectory=/opt/th-hevy-sync
+EnvironmentFile=/opt/th-hevy-sync/.env
+ExecStart=/usr/bin/node /opt/th-hevy-sync/src/cli.js sync
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/th-hevy-sync/data
